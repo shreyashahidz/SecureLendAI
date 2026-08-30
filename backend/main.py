@@ -49,6 +49,8 @@ async def add_api_logger(request: Request, call_next):
 @app.on_event("startup")
 async def startup_event():
     init_db()
+    from .seed_data import generate_seed_data
+    generate_seed_data()
 
 def verify_admin(x_user_role: str = Header(None)):
     if x_user_role != "ADMIN":
