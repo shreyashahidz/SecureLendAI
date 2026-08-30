@@ -3,9 +3,12 @@ from sqlite3 import Error
 import os
 from datetime import datetime
 
-# Resolve the database path relative to this file to ensure it's always found
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DB_PATH = os.path.join(BASE_DIR, 'securelend.db')
+# On Vercel, only /tmp is writable. Locally, use the project folder.
+if os.environ.get("VERCEL"):
+    DB_PATH = "/tmp/securelend.db"
+else:
+    BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    DB_PATH = os.path.join(BASE_DIR, 'securelend.db')
 
 def create_connection():
     """ create a database connection to the SQLite database """
