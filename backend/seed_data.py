@@ -4,11 +4,12 @@ from datetime import datetime, timedelta
 import os
 import sys
 
-# Add the parent directory to the path so we can import the database module
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.append(BASE_DIR)
-
-from backend.database import create_connection, init_db
+try:
+    from .database import create_connection, init_db
+except ImportError:
+    BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    sys.path.append(BASE_DIR)
+    from backend.database import create_connection, init_db
 
 def generate_seed_data():
     conn = create_connection()

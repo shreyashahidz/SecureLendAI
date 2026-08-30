@@ -8,6 +8,10 @@ if os.environ.get("VERCEL"):
     DB_PATH = "/tmp/securelend.db"
 else:
     BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if os.environ.get("VERCEL"):
+    DB_PATH = "/tmp/securelend.db"
+else:
+    DB_PATH = os.path.join(BASE_DIR, 'securelend.db')
     DB_PATH = os.path.join(BASE_DIR, 'securelend.db')
 
 def create_connection():

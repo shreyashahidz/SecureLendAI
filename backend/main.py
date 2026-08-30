@@ -8,6 +8,7 @@ import httpx
 from datetime import datetime, timedelta
 from dotenv import load_dotenv
 from .database import init_db, create_connection, log_audit_event, log_api_request
+from .seed_data import generate_seed_data
 from .drift_engine import compute_drift_score
 from .policy_engine import evaluate_borrower, explain_score
 from .fairness_engine import generate_fairness_report
@@ -49,6 +50,7 @@ async def add_api_logger(request: Request, call_next):
 @app.on_event("startup")
 async def startup_event():
     init_db()
+generate_seed_data()
     from .seed_data import generate_seed_data
     generate_seed_data()
 

@@ -1,0 +1,179 @@
+diff --git a/backend/database.py b/backend/database.py
+index 4d40ce2..4ea3b50 100644
+--- a/backend/database.py
++++ b/backend/database.py
+@@ -3,9 +3,13 @@ from sqlite3 import Error
+ import os
+ from datetime import datetime
+ 
+-# Resolve the database path relative to this file to ensure it's always found
++# Resolve the database path relative to this file to ensure it's always found.
++# On Vercel, only /tmp is writable, so use that when running in that environment.
+ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+-DB_PATH = os.path.join(BASE_DIR, 'securelend.db')
++if os.environ.get("VERCEL"):
++    DB_PATH = "/tmp/securelend.db"
++else:
++    DB_PATH = os.path.join(BASE_DIR, 'securelend.db')
+ 
+ def create_connection():
+     """ create a database connection to the SQLite database """
+diff --git a/backend/main.py b/backend/main.py
+index 96e6993..149c6ef 100644
+--- a/backend/main.py
++++ b/backend/main.py
+@@ -8,6 +8,7 @@ import httpx
+ from datetime import datetime, timedelta
+ from dotenv import load_dotenv
+ from .database import init_db, create_connection, log_audit_event, log_api_request
++from .seed_data import generate_seed_data
+ from .drift_engine import compute_drift_score
+ from .policy_engine import evaluate_borrower, explain_score
+ from .fairness_engine import generate_fairness_report
+@@ -49,6 +50,7 @@ async def add_api_logger(request: Request, call_next):
+ @app.on_event("startup")
+ async def startup_event():
+     init_db()
++    generate_seed_data()  # no-ops if data already exists
+ 
+ def verify_admin(x_user_role: str = Header(None)):
+     if x_user_role != "ADMIN":
+diff --git a/backend/seed_data.py b/backend/seed_data.py
+index 0ecf9e4..7397ee9 100644
+--- a/backend/seed_data.py
++++ b/backend/seed_data.py
+@@ -4,11 +4,14 @@ from datetime import datetime, timedelta
+ import os
+ import sys
+ 
+-# Add the parent directory to the path so we can import the database module
+-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+-sys.path.append(BASE_DIR)
+-
+-from backend.database import create_connection, init_db
++try:
++    # Works when imported as part of the backend package (e.g. by main.py, or on Vercel)
++    from .database import create_connection, init_db
++except ImportError:
++    # Works when run directly as a script: python backend/seed_data.py
++    BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
++    sys.path.append(BASE_DIR)
++    from backend.database import create_connection, init_db
+ 
+ def generate_seed_data():
+     conn = create_connection()
+diff --git a/frontend/attack_simulation.html b/frontend/attack_simulation.html
+index 3359878..92485bb 100644
+--- a/frontend/attack_simulation.html
++++ b/frontend/attack_simulation.html
+@@ -166,7 +166,7 @@
+             window.location.reload();
+         }
+ 
+-        const API_BASE = 'http://127.0.0.1:8000/api';
++        const API_BASE = '/api';
+         const AUTH_HEADER = { 'Content-Type': 'application/json' };
+         if (role) {
+             AUTH_HEADER['X-User-Role'] = role;
+diff --git a/frontend/audit_log.html b/frontend/audit_log.html
+index 8fa9c27..00867a4 100644
+--- a/frontend/audit_log.html
++++ b/frontend/audit_log.html
+@@ -144,7 +144,7 @@
+             window.location.reload();
+         }
+ 
+-        const API_BASE = 'http://127.0.0.1:8000/api';
++        const API_BASE = '/api';
+         const AUTH_HEADER = { 'Content-Type': 'application/json' };
+         if (role) {
+             AUTH_HEADER['X-User-Role'] = role;
+diff --git a/frontend/dashboard.html b/frontend/dashboard.html
+index 662b0a7..cccb854 100644
+--- a/frontend/dashboard.html
++++ b/frontend/dashboard.html
+@@ -230,7 +230,7 @@
+             window.location.reload();
+         }
+ 
+-        const API_BASE = 'http://127.0.0.1:8000/api';
++        const API_BASE = '/api';
+         const AUTH_HEADER = { 'Content-Type': 'application/json' };
+         if (role) {
+             AUTH_HEADER['X-User-Role'] = role;
+diff --git a/frontend/reviews.html b/frontend/reviews.html
+index 725a129..ae0f0ac 100644
+--- a/frontend/reviews.html
++++ b/frontend/reviews.html
+@@ -115,7 +115,7 @@
+             window.location.reload();
+         }
+ 
+-        const API_BASE = 'http://127.0.0.1:8000/api';
++        const API_BASE = '/api';
+         const AUTH_HEADER = { 'Content-Type': 'application/json' };
+         if (role) {
+             AUTH_HEADER['X-User-Role'] = role;
+diff --git a/frontend/signin.html b/frontend/signin.html
+index 29ed9ba..060b61c 100644
+--- a/frontend/signin.html
++++ b/frontend/signin.html
+@@ -110,7 +110,7 @@
+     </div>
+ 
+     <script>
+-        const API_BASE = 'http://127.0.0.1:8000/api';
++        const API_BASE = '/api';
+         
+         // Auto-redirect if already signed in
+         if (localStorage.getItem('user_role')) {
+diff --git a/frontend/signup.html b/frontend/signup.html
+index f49503f..5bfca55 100644
+--- a/frontend/signup.html
++++ b/frontend/signup.html
+@@ -126,7 +126,7 @@
+     </div>
+ 
+     <script>
+-        const API_BASE = 'http://127.0.0.1:8000/api';
++        const API_BASE = '/api';
+         
+         function showMessage(msg, isError = true) {
+             const errDiv = document.getElementById('error-msg');
+diff --git a/requirements.txt b/requirements.txt
+index d48f59d..ddcb4d1 100644
+--- a/requirements.txt
++++ b/requirements.txt
+@@ -1,6 +1,7 @@
+ fastapi
+ uvicorn
+ pydantic
++email-validator
+ numpy
+ scikit-learn
+ python-dotenv
+diff --git a/vercel.json b/vercel.json
+new file mode 100644
+index 0000000..542b48f
+--- /dev/null
++++ b/vercel.json
+@@ -0,0 +1,19 @@
++{
++  "version": 2,
++  "builds": [
++    {
++      "src": "backend/main.py",
++      "use": "@vercel/python"
++    },
++    {
++      "src": "frontend/**",
++      "use": "@vercel/static"
++    }
++  ],
++  "routes": [
++    { "src": "/health", "dest": "backend/main.py" },
++    { "src": "/api/(.*)", "dest": "backend/main.py" },
++    { "src": "/$", "dest": "frontend/index.html" },
++    { "src": "/(.*)", "dest": "frontend/$1" }
++  ]
++}
