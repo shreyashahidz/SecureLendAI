@@ -1,0 +1,8 @@
+fastapi
+uvicorn
+pydantic
+numpy
+scikit-learn
+python-dotenv
+bcrypt
+httpx

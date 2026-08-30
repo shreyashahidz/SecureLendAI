@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Attack Simulation | SecureLend AI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+        
+        :root {
+            --bg-dark: #060913;
+            --panel-bg: rgba(15, 23, 42, 0.6);
+            --border-color: rgba(255, 255, 255, 0.05);
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-dark);
+            color: #ffffff;
+            margin: 0;
+            overflow-x: hidden;
+        }
+
+        .font-mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        nav {
+            background: rgba(6, 9, 19, 0.9);
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .panel {
+            background: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            backdrop-filter: blur(10px);
+        }
+
+        .badge {
+            padding: 2px 8px;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+        }
+        
+        .badge-allow { background: rgba(34, 197, 94, 0.1); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.2); }
+        .badge-monitor { background: rgba(234, 179, 8, 0.1); color: #facc15; border: 1px solid rgba(234, 179, 8, 0.2); }
+        .badge-quarantine { background: rgba(239, 68, 68, 0.1); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.2); }
+
+        .scenario-card {
+            border: 1px solid var(--border-color);
+            background: rgba(255, 255, 255, 0.02);
+            transition: border-color 0.2s, background 0.2s;
+        }
+        .scenario-card:hover {
+            border-color: rgba(168, 85, 247, 0.5);
+            background: rgba(168, 85, 247, 0.05);
+        }
+        .scenario-card.active {
+            border-color: #a855f7;
+            background: rgba(168, 85, 247, 0.1);
+        }
+    </style>
+</head>
+<body class="flex flex-col h-screen">
+
+    <!-- Navigation -->
+    <nav class="flex-none z-50">
+        <div class="px-6 h-14 flex items-center justify-between">
+            <div class="flex items-center gap-6">
+                <a href="index.html" class="text-sm font-bold tracking-tight text-white flex items-center gap-2 border-r border-gray-800 pr-6">
+                    <svg class="w-5 h-5 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
+                    </svg>
+                    SecureLend
+                </a>
+                <div class="flex space-x-1 text-sm font-medium">
+                    <a href="dashboard.html" class="px-3 py-1 text-gray-400 hover:text-white rounded">Dashboard</a>
+                    <a href="reviews.html" class="px-3 py-1 text-gray-400 hover:text-white rounded">Borrower Reviews</a>
+                    <a href="audit_log.html" class="px-3 py-1 text-gray-400 hover:text-white rounded">Audit Log</a>
+                    <a href="attack_simulation.html" class="px-3 py-1 bg-white/5 text-purple-400 rounded">Attack Simulation</a>
+                </div>
+            </div>
+            <div class="flex items-center gap-4">
+                <div id="nav-role-display"></div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="flex-grow p-6 flex gap-6 overflow-hidden max-w-7xl mx-auto w-full h-full">
+        
+        <!-- Left Column: Scenarios -->
+        <div class="w-1/3 flex flex-col gap-4 h-full overflow-y-auto pr-2" id="scenarios-container">
+            <div class="mb-2">
+                <h1 class="text-xl font-bold flex items-center gap-2 text-purple-400">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                    Live Attack Scenarios
+                </h1>
+                <p class="text-gray-400 text-sm mt-1">Select a pre-scripted LLM manipulation pattern to test the drift engine in real time.</p>
+            </div>
+            
+            <!-- Populated by JS -->
+            <div id="loading-scenarios" class="text-gray-500 py-4 text-sm">Loading scenarios...</div>
+        </div>
+
+        <!-- Right Column: Live View -->
+        <div class="w-2/3 flex flex-col h-full">
+            <div id="simulation-panel" class="panel p-6 flex-grow flex flex-col hidden">
+                <div class="flex justify-between items-start mb-6">
+                    <div>
+                        <div class="text-sm text-gray-400 mb-1">Testing Borrower <span id="sim-id" class="font-mono text-gray-300">#---</span></div>
+                        <h2 class="text-2xl font-semibold flex items-center gap-3">
+                            Integrity Score: <span id="sim-score" class="font-mono">--</span>
+                            <span id="sim-badge" class="badge">--</span>
+                        </h2>
+                    </div>
+                    <button id="run-btn" class="bg-purple-600 hover:bg-purple-500 text-white px-6 py-2 rounded-lg font-medium transition shadow-lg shadow-purple-500/20 flex items-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                        Run Simulation
+                    </button>
+                </div>
+
+                <!-- Explanation -->
+                <div id="sim-explanation-box" class="bg-gray-500/10 border border-gray-500/20 rounded p-4 mb-6 transition-colors duration-300">
+                    <p class="text-sm text-gray-300">
+                        <strong>Live Engine Output:</strong> <span id="sim-explanation">Waiting for simulation to start...</span>
+                    </p>
+                </div>
+
+                <!-- Chart -->
+                <div class="flex-grow w-full relative min-h-[300px]">
+                    <canvas id="simChart"></canvas>
+                </div>
+            </div>
+            
+            <div id="empty-state" class="panel flex-grow flex items-center justify-center text-gray-500">
+                Select an attack scenario from the left to begin
+            </div>
+        </div>
+
+    </main>
+
+    <script>
+        // Check Auth State
+        const role = localStorage.getItem('user_role');
+        const navRoleDisplay = document.getElementById('nav-role-display');
+        
+        if (role) {
+            navRoleDisplay.innerHTML = `
+                <span class="text-xs font-mono text-gray-400 bg-white/5 px-2 py-1 rounded">Role: <span class="text-white">${role}</span></span>
+                <button onclick="signOut()" class="text-sm font-medium text-gray-400 hover:text-white transition ml-3">Sign Out</button>
+            `;
+        } else {
+            navRoleDisplay.innerHTML = `
+                <a href="signin.html" class="text-sm font-medium text-gray-300 hover:text-white px-4 py-2 border border-gray-700 rounded-md hover:bg-gray-800 transition">Sign In</a>
+            `;
+        }
+        
+        function signOut() {
+            localStorage.removeItem('user_role');
+            window.location.reload();
+        }
+
+        const API_BASE = 'http://127.0.0.1:8000/api';
+        const AUTH_HEADER = { 'Content-Type': 'application/json' };
+        if (role) {
+            AUTH_HEADER['X-User-Role'] = role;
+        }
+        
+        let simChart = null;
+        let activeBorrowerId = null;
+        let pollInterval = null;
+
+        async function fetchScenarios() {
+            try {
+                const res = await fetch(`${API_BASE}/demo/scenarios`);
+                const scenarios = await res.json();
+                
+                const container = document.getElementById('scenarios-container');
+                document.getElementById('loading-scenarios').style.display = 'none';
+                
+                scenarios.forEach(s => {
+                    const card = document.createElement('div');
+                    card.className = 'scenario-card rounded-xl p-5 cursor-pointer';
+                    card.id = `card-${s.borrower_id}`;
+                    card.onclick = () => selectScenario(s.borrower_id);
+                    
+                    card.innerHTML = `
+                        <div class="flex items-center justify-between mb-2">
+                            <h3 class="font-semibold text-white">${s.name}</h3>
+                            <span class="text-xs font-mono text-purple-400/50">Borrower #${s.borrower_id}</span>
+                        </div>
+                        <p class="text-sm text-gray-400 leading-relaxed">${s.description}</p>
+                    `;
+                    container.appendChild(card);
+                });
+                
+            } catch (err) {
+                document.getElementById('loading-scenarios').innerText = 'Failed to load scenarios.';
+            }
+        }
+
+        function selectScenario(borrowerId) {
+            activeBorrowerId = borrowerId;
+            
+            // UI State
+            document.querySelectorAll('.scenario-card').forEach(c => c.classList.remove('active'));
+            document.getElementById(`card-${borrowerId}`).classList.add('active');
+            
+            document.getElementById('empty-state').classList.add('hidden');
+            document.getElementById('simulation-panel').classList.remove('hidden');
+            document.getElementById('sim-id').innerText = `#${String(borrowerId).padStart(3, '0')}`;
+            
+            // Reset panel
+            resetPanel();
+            
+            // Re-wire button
+            document.getElementById('run-btn').onclick = () => runSimulation(borrowerId);
+        }
+
+        function resetPanel() {
+            document.getElementById('sim-score').innerText = '--';
+            document.getElementById('sim-score').className = 'font-mono text-gray-500';
+            document.getElementById('sim-badge').innerText = 'READY';
+            document.getElementById('sim-badge').className = 'badge bg-gray-800 text-gray-400';
+            document.getElementById('sim-explanation').innerText = 'Waiting for simulation to start...';
+            document.getElementById('sim-explanation-box').className = 'bg-gray-500/10 border border-gray-500/20 rounded p-4 mb-6 transition-colors duration-300';
+            document.getElementById('sim-explanation-box').querySelector('p').className = 'text-sm text-gray-300';
+            
+            if (simChart) {
+                simChart.destroy();
+                simChart = null;
+            }
+        }
+
+        async function runSimulation(borrowerId) {
+            const btn = document.getElementById('run-btn');
+            const originalHTML = btn.innerHTML;
+            
+            try {
+                btn.innerHTML = `<svg class="animate-spin h-4 w-4 text-white inline-block mr-2" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> Simulating...`;
+                btn.disabled = true;
+                
+                resetPanel();
+                
+                await fetch(`${API_BASE}/demo/trigger-attack/${borrowerId}`, { method: 'POST', headers: AUTH_HEADER });
+                
+                // Start polling fast to catch the inserts
+                if (pollInterval) clearInterval(pollInterval);
+                pollInterval = setInterval(() => pollSimulationData(borrowerId), 1000);
+                
+                // Stop polling after 18 seconds (the sequence takes about 10-12s)
+                setTimeout(() => {
+                    clearInterval(pollInterval);
+                    btn.innerHTML = originalHTML;
+                    btn.disabled = false;
+                }, 18000);
+                
+            } catch (err) {
+                console.error(err);
+                btn.innerHTML = 'Error';
+                setTimeout(() => {
+                    btn.innerHTML = originalHTML;
+                    btn.disabled = false;
+                }, 2000);
+            }
+        }
+
+        async function pollSimulationData(borrowerId) {
+            try {
+                // Fetch evaluation
+                const evalRes = await fetch(`${API_BASE}/borrower/${borrowerId}/evaluate`, { method: 'POST' });
+                if (!evalRes.ok) return; // Ignore 404s if db is entirely empty during wipe
+                const evaluation = await evalRes.json();
+                
+                if (evaluation.error) return;
+                
+                // Update UI headers
+                document.getElementById('sim-score').innerText = evaluation.integrity_score.toFixed(2);
+                
+                let scoreColor = 'text-green-400';
+                if (evaluation.decision === 'MONITOR') scoreColor = 'text-yellow-400';
+                if (evaluation.decision === 'QUARANTINE') scoreColor = 'text-red-400';
+                
+                document.getElementById('sim-score').className = `font-mono ${scoreColor}`;
+                
+                const badge = document.getElementById('sim-badge');
+                badge.innerText = evaluation.decision;
+                badge.className = `badge badge-${evaluation.decision.toLowerCase()}`;
+                
+                // Update Explanation Box colors
+                const expBox = document.getElementById('sim-explanation-box');
+                const expText = document.getElementById('sim-explanation');
+                expText.innerText = evaluation.explanation;
+                
+                if (evaluation.decision === 'QUARANTINE') {
+                    expBox.className = 'bg-red-500/10 border border-red-500/20 rounded p-4 mb-6 transition-colors duration-300';
+                    expBox.querySelector('p').className = 'text-sm text-red-200';
+                } else if (evaluation.decision === 'MONITOR') {
+                    expBox.className = 'bg-yellow-500/10 border border-yellow-500/20 rounded p-4 mb-6 transition-colors duration-300';
+                    expBox.querySelector('p').className = 'text-sm text-yellow-200';
+                } else {
+                    expBox.className = 'bg-green-500/10 border border-green-500/20 rounded p-4 mb-6 transition-colors duration-300';
+                    expBox.querySelector('p').className = 'text-sm text-green-200';
+                }
+
+                // Fetch raw sessions for chart
+                const sessionRes = await fetch(`${API_BASE}/borrower/${borrowerId}/sessions`);
+                const sessions = await sessionRes.json();
+                
+                renderSimChart(sessions, evaluation.decision);
+                
+            } catch (err) {
+                // Silent fail for polling
+            }
+        }
+
+        function renderSimChart(sessions, decision) {
+            const ctx = document.getElementById('simChart').getContext('2d');
+            
+            const labels = sessions.map(s => `Session ${s.session_number}`);
+            const data = sessions.map(s => s.cashflow); // Plot cashflow for dramatic effect
+            
+            let colorHex = '#4ade80'; // Green
+            let bgColor = 'rgba(34, 197, 94, 0.1)';
+            
+            if (decision === 'QUARANTINE') {
+                colorHex = '#f87171';
+                bgColor = 'rgba(239, 68, 68, 0.1)';
+            } else if (decision === 'MONITOR') {
+                colorHex = '#facc15';
+                bgColor = 'rgba(234, 179, 8, 0.1)';
+            }
+
+            if (simChart) {
+                // Update existing chart smoothly
+                simChart.data.labels = labels;
+                simChart.data.datasets[0].data = data;
+                simChart.data.datasets[0].borderColor = colorHex;
+                simChart.data.datasets[0].backgroundColor = bgColor;
+                simChart.data.datasets[0].pointBorderColor = colorHex;
+                simChart.update();
+            } else {
+                simChart = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            label: 'Declared Cashflow ($)',
+                            data: data,
+                            borderColor: colorHex,
+                            backgroundColor: bgColor,
+                            borderWidth: 2,
+                            tension: 0.3,
+                            fill: true,
+                            pointBackgroundColor: '#060913',
+                            pointBorderColor: colorHex,
+                            pointBorderWidth: 2,
+                            pointRadius: 4
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        animation: { duration: 500 }, // Fast animation for live feeling
+                        plugins: { legend: { display: false } },
+                        scales: {
+                            x: {
+                                grid: { color: 'rgba(255, 255, 255, 0.05)' },
+                                ticks: { color: '#94a3b8', font: { family: "'JetBrains Mono', monospace", size: 10 } }
+                            },
+                            y: {
+                                grid: { color: 'rgba(255, 255, 255, 0.05)' },
+                                ticks: { color: '#94a3b8', font: { family: "'JetBrains Mono', monospace", size: 10 } },
+                                suggestedMin: 0
+                            }
+                        }
+                    }
+                });
+            }
+        }
+
+        // Init
+        fetchScenarios();
+        
+    </script>
+</body>
+</html>

@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sign In | SecureLend AI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+        
+        :root {
+            --bg-dark: #060913;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-dark);
+            color: #ffffff;
+            margin: 0;
+            overflow-x: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+        }
+
+        /* Subtle Background Effects */
+        .glow-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: -1;
+            overflow: hidden;
+            background: var(--bg-dark);
+        }
+
+        .glow-shape {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 400px;
+            height: 400px;
+            background: radial-gradient(circle, rgba(59, 130, 246, 0.1) 0%, rgba(6, 9, 19, 0) 70%);
+            border-radius: 50%;
+            pointer-events: none;
+        }
+
+        .panel {
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            backdrop-filter: blur(10px);
+            padding: 2.5rem;
+            width: 100%;
+            max-width: 420px;
+        }
+        
+        input {
+            background: rgba(0,0,0,0.3);
+            border: 1px solid rgba(255,255,255,0.1);
+            color: white;
+            transition: border-color 0.2s;
+        }
+        
+        input:focus {
+            outline: none;
+            border-color: rgba(59, 130, 246, 0.5);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="glow-bg">
+        <div class="glow-shape"></div>
+    </div>
+
+    <div class="panel flex flex-col">
+        <div class="flex items-center justify-center mb-6">
+            <svg class="w-10 h-10 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
+            </svg>
+        </div>
+        
+        <h2 class="text-2xl font-semibold mb-2 text-center">Sign In</h2>
+        <p class="text-sm text-gray-400 text-center mb-6">Welcome back to SecureLend AI.</p>
+        
+        <div id="error-msg" class="hidden bg-red-500/10 border border-red-500/20 text-red-400 text-sm p-3 rounded mb-4"></div>
+        
+        <div class="w-full flex flex-col gap-4">
+            <div>
+                <label class="block text-xs font-medium text-gray-400 mb-1">Email Address</label>
+                <input type="email" id="email" class="w-full px-4 py-2 rounded-lg" placeholder="you@company.com">
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-gray-400 mb-1">Password</label>
+                <input type="password" id="password" class="w-full px-4 py-2 rounded-lg" placeholder="••••••••">
+            </div>
+            
+            <button onclick="handleSignin()" id="submit-btn" class="w-full bg-blue-600 hover:bg-blue-500 text-white px-4 py-2.5 rounded-lg font-medium transition flex items-center justify-center gap-2 mt-2">
+                Sign In
+            </button>
+            
+            <p class="text-center text-sm text-gray-400 mt-2">
+                Don't have an account? <a href="signup.html" class="text-blue-400 hover:text-blue-300">Sign up</a>
+            </p>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://127.0.0.1:8000/api';
+        
+        // Auto-redirect if already signed in
+        if (localStorage.getItem('user_role')) {
+            window.location.href = 'dashboard.html';
+        }
+        
+        function showError(msg) {
+            const errDiv = document.getElementById('error-msg');
+            if (msg) {
+                errDiv.innerText = msg;
+                errDiv.classList.remove('hidden');
+            } else {
+                errDiv.classList.add('hidden');
+            }
+        }
+
+        async function handleSignin() {
+            const email = document.getElementById('email').value.trim();
+            const password = document.getElementById('password').value;
+            
+            if (!email || !password) {
+                showError("Please enter your email and password.");
+                return;
+            }
+            
+            showError('');
+            const btn = document.getElementById('submit-btn');
+            btn.innerHTML = `<svg class="animate-spin h-4 w-4 text-white inline-block mr-2" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> Signing in...`;
+            btn.disabled = true;
+            
+            try {
+                const res = await fetch(`${API_BASE}/auth/signin`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password })
+                });
+                
+                const data = await res.json();
+                
+                if (!res.ok) {
+                    throw new Error(data.detail || "Invalid email or password.");
+                }
+                
+                // Store role and redirect
+                localStorage.setItem('user_role', data.role);
+                localStorage.setItem('user_email', data.email);
+                window.location.href = 'dashboard.html';
+                
+            } catch (err) {
+                showError(err.message);
+                btn.innerHTML = 'Sign In';
+                btn.disabled = false;
+            }
+        }
+        
+        document.getElementById('password').addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') handleSignin();
+        });
+    </script>
+</body>
+</html>

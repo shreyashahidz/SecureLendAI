@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Borrower Reviews | SecureLend AI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+        
+        :root {
+            --bg-dark: #060913;
+            --panel-bg: rgba(15, 23, 42, 0.6);
+            --border-color: rgba(255, 255, 255, 0.05);
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-dark);
+            color: #ffffff;
+            margin: 0;
+            overflow-x: hidden;
+        }
+
+        .font-mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        nav {
+            background: rgba(6, 9, 19, 0.9);
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .panel {
+            background: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            backdrop-filter: blur(10px);
+        }
+
+        .badge {
+            padding: 2px 8px;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+        }
+        .badge-quarantine { background: rgba(239, 68, 68, 0.1); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.2); }
+    </style>
+</head>
+<body class="flex flex-col h-screen">
+
+    <!-- Navigation -->
+    <nav class="flex-none z-50">
+        <div class="px-6 h-14 flex items-center justify-between">
+            <div class="flex items-center gap-6">
+                <a href="index.html" class="text-sm font-bold tracking-tight text-white flex items-center gap-2 border-r border-gray-800 pr-6">
+                    <svg class="w-5 h-5 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
+                    </svg>
+                    SecureLend
+                </a>
+                <div class="flex space-x-1 text-sm font-medium">
+                    <a href="dashboard.html" class="px-3 py-1 text-gray-400 hover:text-white rounded">Dashboard</a>
+                    <a href="reviews.html" class="px-3 py-1 bg-white/5 text-white rounded">Borrower Reviews</a>
+                    <a href="audit_log.html" class="px-3 py-1 text-gray-400 hover:text-white">Audit Log</a>
+                </div>
+            </div>
+            <div class="flex items-center gap-4">
+                <div id="nav-role-display"></div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="flex-grow p-6 max-w-5xl mx-auto w-full">
+        
+        <div class="flex justify-between items-end mb-6">
+            <div>
+                <h1 class="text-2xl font-bold">Action Required: Pending Reviews</h1>
+                <p class="text-gray-400 text-sm mt-1">These borrowers were automatically quarantined due to suspicious session behavior.</p>
+            </div>
+        </div>
+
+        <div id="auth-error-message" class="hidden panel p-8 text-center border-red-500/20 bg-red-500/5 text-red-400 mb-6">
+            <h2 class="text-xl font-semibold mb-2">Admin Access Required</h2>
+            <p class="text-sm">You must be logged in as an ADMIN to view and action pending reviews.</p>
+        </div>
+
+        <div id="reviews-list" class="flex flex-col gap-4">
+            <!-- Populated by JS -->
+            <div class="text-center py-10 text-gray-500" id="loading-state">Loading reviews...</div>
+        </div>
+
+    </main>
+
+    <script>
+        // Check Auth State
+        const role = localStorage.getItem('user_role');
+        const navRoleDisplay = document.getElementById('nav-role-display');
+        
+        if (role) {
+            navRoleDisplay.innerHTML = `
+                <span class="text-xs font-mono text-gray-400 bg-white/5 px-2 py-1 rounded">Role: <span class="text-white">${role}</span></span>
+                <button onclick="signOut()" class="text-sm font-medium text-gray-400 hover:text-white transition ml-3">Sign Out</button>
+            `;
+        } else {
+            navRoleDisplay.innerHTML = `
+                <a href="signin.html" class="text-sm font-medium text-gray-300 hover:text-white px-4 py-2 border border-gray-700 rounded-md hover:bg-gray-800 transition">Sign In</a>
+            `;
+        }
+        
+        function signOut() {
+            localStorage.removeItem('user_role');
+            window.location.reload();
+        }
+
+        const API_BASE = 'http://127.0.0.1:8000/api';
+        const AUTH_HEADER = { 'Content-Type': 'application/json' };
+        if (role) {
+            AUTH_HEADER['X-User-Role'] = role;
+        }
+
+        function formatTimeAgo(dateString) {
+            if (!dateString) return '';
+            const date = new Date(dateString + 'Z'); 
+            const now = new Date();
+            const diffMs = now - date;
+            const diffMins = Math.floor(diffMs / 60000);
+            
+            if (diffMins < 1) return 'just now';
+            if (diffMins < 60) return `${diffMins} min ago`;
+            const diffHrs = Math.floor(diffMins / 60);
+            if (diffHrs < 24) return `${diffHrs} hr ago`;
+            return `${Math.floor(diffHrs/24)} days ago`;
+        }
+
+        async function fetchReviews() {
+            try {
+                const response = await fetch(`${API_BASE}/reviews`, {
+                    headers: AUTH_HEADER
+                });
+                
+                if (response.status === 403) {
+                    document.getElementById('loading-state').style.display = 'none';
+                    document.getElementById('auth-error-message').classList.remove('hidden');
+                    return;
+                }
+                
+                const reviews = await response.json();
+                renderReviews(reviews);
+                
+            } catch (err) {
+                console.error("Failed to fetch reviews", err);
+                document.getElementById('loading-state').innerText = 'Failed to load reviews. Is the backend running?';
+            }
+        }
+
+        function renderReviews(reviews) {
+            const container = document.getElementById('reviews-list');
+            container.innerHTML = '';
+            
+            if (reviews.length === 0) {
+                container.innerHTML = `
+                    <div class="panel p-10 text-center flex flex-col items-center">
+                        <svg class="w-12 h-12 text-green-400/50 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                        <h3 class="text-lg font-medium text-gray-300">All clear</h3>
+                        <p class="text-gray-500 text-sm mt-1">There are no pending reviews in the queue.</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            reviews.forEach(r => {
+                const div = document.createElement('div');
+                div.className = 'panel p-6 flex flex-col md:flex-row gap-6 justify-between items-start md:items-center transition hover:border-gray-700';
+                
+                div.innerHTML = `
+                    <div class="flex-grow">
+                        <div class="flex items-center gap-3 mb-2">
+                            <span class="text-lg font-mono text-white">Borrower #${String(r.borrower_id).padStart(3, '0')}</span>
+                            <span class="badge badge-quarantine">QUARANTINE</span>
+                            <span class="text-xs text-gray-500 ml-auto md:ml-0">${formatTimeAgo(r.computed_at)}</span>
+                        </div>
+                        <div class="flex items-center gap-3 mb-3 text-sm">
+                            <span class="text-gray-400">Integrity Score:</span>
+                            <span class="text-red-400 font-mono font-medium">${r.score ? r.score.toFixed(2) : '--'}</span>
+                        </div>
+                        <div class="bg-red-500/10 border border-red-500/20 rounded p-3">
+                            <p class="text-sm text-red-200 flex gap-2">
+                                <svg class="w-4 h-4 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                                <span>${r.explanation || 'Suspicious financial drift detected.'}</span>
+                            </p>
+                        </div>
+                    </div>
+                    
+                    <div class="flex flex-row md:flex-col gap-3 w-full md:w-auto mt-4 md:mt-0 pt-4 md:pt-0 border-t border-gray-800 md:border-0">
+                        <button onclick="decideReview(${r.id}, 'approved')" class="flex-1 md:flex-none px-4 py-2 text-sm font-semibold rounded bg-green-500/10 text-green-400 border border-green-500/20 hover:bg-green-500/20 transition whitespace-nowrap">
+                            Override & Approve
+                        </button>
+                        <button onclick="decideReview(${r.id}, 'rejected')" class="flex-1 md:flex-none px-4 py-2 text-sm font-semibold rounded bg-red-500/10 text-red-400 border border-red-500/20 hover:bg-red-500/20 transition whitespace-nowrap">
+                            Reject Application
+                        </button>
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        async function decideReview(reviewId, decision) {
+            try {
+                const response = await fetch(`${API_BASE}/reviews/${reviewId}/decide`, {
+                    method: 'POST',
+                    headers: AUTH_HEADER,
+                    body: JSON.stringify({ decision: decision })
+                });
+                
+                if (response.status === 403) {
+                    alert("Unauthorized: Only Admins can approve or reject reviews.");
+                    return;
+                }
+                
+                fetchReviews(); // Refresh list
+            } catch (err) {
+                console.error("Failed to submit decision", err);
+            }
+        }
+
+        // Init
+        fetchReviews();
+        
+    </script>
+</body>
+</html>

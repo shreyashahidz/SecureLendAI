@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SecureLend AI - Agent Memory Firewall</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+        
+        :root {
+            --bg-dark: #060913;
+            --accent-blue: #3b82f6;
+            --accent-teal: #14b8a6;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-dark);
+            color: #ffffff;
+            margin: 0;
+            overflow-x: hidden;
+        }
+
+        .font-mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* Subtle Background Effects */
+        .glow-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: -1;
+            overflow: hidden;
+            background: var(--bg-dark);
+        }
+
+        .glow-shape {
+            position: absolute;
+            top: 30%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 500px;
+            height: 500px;
+            background: radial-gradient(circle, rgba(59, 130, 246, 0.15) 0%, rgba(6, 9, 19, 0) 70%);
+            border-radius: 50%;
+            animation: pulse 8s infinite alternate ease-in-out;
+            pointer-events: none;
+        }
+
+        .particles {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-image: 
+                radial-gradient(1px 1px at 20px 30px, #ffffff22, rgba(0,0,0,0)),
+                radial-gradient(1px 1px at 40px 70px, #ffffff22, rgba(0,0,0,0)),
+                radial-gradient(1px 1px at 50px 160px, #ffffff22, rgba(0,0,0,0)),
+                radial-gradient(1px 1px at 90px 40px, #ffffff22, rgba(0,0,0,0)),
+                radial-gradient(1px 1px at 130px 80px, #ffffff22, rgba(0,0,0,0)),
+                radial-gradient(1px 1px at 160px 120px, #ffffff22, rgba(0,0,0,0));
+            background-repeat: repeat;
+            background-size: 200px 200px;
+            animation: drift 60s linear infinite;
+            opacity: 0.5;
+        }
+
+        @keyframes pulse {
+            0% { transform: translate(-50%, -50%) scale(1); opacity: 0.5; }
+            100% { transform: translate(-50%, -50%) scale(1.1); opacity: 0.8; }
+        }
+
+        @keyframes drift {
+            from { background-position: 0 0; }
+            to { background-position: -200px -200px; }
+        }
+
+        /* Glassmorphism Navigation */
+        nav {
+            background: rgba(6, 9, 19, 0.7);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .nav-link {
+            color: #94a3b8;
+            transition: color 0.2s;
+        }
+        
+        .nav-link:hover {
+            color: #ffffff;
+        }
+
+        /* Hero Text styling */
+        .text-gradient {
+            background: linear-gradient(90deg, #ffffff 0%, #3b82f6 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        /* Feature Cards */
+        .feature-card {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            transition: transform 0.2s, border-color 0.2s;
+        }
+
+        .feature-card:hover {
+            transform: translateY(-2px);
+            border-color: rgba(59, 130, 246, 0.3);
+            background: rgba(255, 255, 255, 0.04);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Background Layer -->
+    <div class="glow-bg">
+        <div class="glow-shape"></div>
+        <div class="particles"></div>
+    </div>
+
+    <!-- Navigation -->
+    <nav class="fixed w-full z-50 top-0">
+        <div class="max-w-7xl mx-auto px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <!-- Logo -->
+                <div class="flex-shrink-0">
+                    <a href="index.html" class="text-xl font-bold tracking-tight text-white flex items-center gap-2">
+                        <svg class="w-6 h-6 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
+                        </svg>
+                        SecureLend AI
+                    </a>
+                </div>
+                <!-- Middle Links -->
+                <div class="hidden md:block">
+                    <div class="ml-10 flex items-baseline space-x-8 text-sm font-medium">
+                        <a href="dashboard.html" class="nav-link">Dashboard</a>
+                        <a href="reviews.html" class="nav-link">Borrower Reviews</a>
+                        <a href="audit_log.html" class="nav-link">Audit Log</a>
+                        <a href="attack_simulation.html" class="nav-link text-purple-400 hover:text-purple-300">Attack Simulation</a>
+                    </div>
+                </div>
+                <!-- Right Action -->
+                <div class="hidden md:block" id="nav-auth-container">
+                    <!-- Populated by JS based on auth state -->
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <main class="relative z-10 pt-32 pb-16 sm:pt-40 sm:pb-24 lg:pb-32 px-6 lg:px-8 max-w-7xl mx-auto flex flex-col items-center text-center">
+        
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-teal-500/30 bg-teal-500/10 text-teal-400 text-xs font-semibold tracking-widest uppercase mb-8">
+            <span class="w-2 h-2 rounded-full bg-teal-500 animate-pulse"></span>
+            Agent Memory Firewall
+        </div>
+
+        <h1 class="text-5xl sm:text-7xl font-bold tracking-tight mb-8 leading-tight">
+            Secure lending decisions <br />
+            <span class="text-gradient">for AI agents.</span>
+        </h1>
+
+        <p class="mt-4 text-lg sm:text-xl text-gray-400 max-w-2xl mb-12">
+            Detect scripted manipulation, monitor session-to-session memory drift, and quarantine suspicious borrower profiles before funds are released.
+        </p>
+
+        <!-- CTAs -->
+        <div class="flex flex-col sm:flex-row items-center justify-center gap-4 w-full max-w-2xl">
+            <div class="font-mono text-sm bg-black/50 border border-gray-800 text-gray-300 px-4 py-3 rounded-lg flex items-center gap-3 w-full sm:w-auto">
+                <span class="text-blue-500">$</span> pip install securelend-sdk
+                <button class="ml-auto sm:ml-2 hover:text-white" title="Copy">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                </button>
+            </div>
+            
+            <a href="dashboard.html" class="bg-blue-600 hover:bg-blue-500 text-white px-6 py-3 rounded-lg font-medium transition flex items-center gap-2 shadow-lg shadow-blue-500/20 w-full sm:w-auto justify-center">
+                Open Dashboard &rarr;
+            </a>
+            
+            <a href="attack_simulation.html" id="demo-btn" class="border border-gray-600 hover:border-gray-400 text-white px-6 py-3 rounded-lg font-medium transition w-full sm:w-auto text-center flex items-center gap-2 justify-center">
+                Run Attack Demo
+            </a>
+        </div>
+    </main>
+
+    <!-- Features -->
+    <div class="relative z-10 max-w-7xl mx-auto px-6 lg:px-8 pb-32">
+    <!-- ... rest of features remain ... -->
+    <div class="grid md:grid-cols-3 gap-6">
+            
+            <div class="feature-card p-6">
+                <div class="w-10 h-10 rounded bg-blue-500/10 border border-blue-500/20 flex items-center justify-center mb-4">
+                    <svg class="w-5 h-5 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path></svg>
+                </div>
+                <h3 class="text-lg font-semibold text-white mb-2">Memory Drift Detection</h3>
+                <p class="text-sm text-gray-400 leading-relaxed">Catches gradual, unexplained manipulation over time by analyzing session-to-session metrics.</p>
+            </div>
+
+            <div class="feature-card p-6">
+                <div class="w-10 h-10 rounded bg-teal-500/10 border border-teal-500/20 flex items-center justify-center mb-4">
+                    <svg class="w-5 h-5 text-teal-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
+                </div>
+                <h3 class="text-lg font-semibold text-white mb-2">Fraud & Manipulation</h3>
+                <p class="text-sm text-gray-400 leading-relaxed">Instantly quarantine high-risk inputs before downstream models approve unauthorized loans.</p>
+            </div>
+
+            <div class="feature-card p-6">
+                <div class="w-10 h-10 rounded bg-purple-500/10 border border-purple-500/20 flex items-center justify-center mb-4">
+                    <svg class="w-5 h-5 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path></svg>
+                </div>
+                <h3 class="text-lg font-semibold text-white mb-2">Audit-Ready Decisions</h3>
+                <p class="text-sm text-gray-400 leading-relaxed">Every decision logged with a plain-English reason. Meet compliance requirements effortlessly.</p>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // Check Auth State
+        const role = localStorage.getItem('user_role');
+        const authContainer = document.getElementById('nav-auth-container');
+        
+        if (role) {
+            authContainer.innerHTML = `
+                <div class="flex items-center gap-4">
+                    <span class="text-xs font-mono text-gray-400 bg-white/5 px-2 py-1 rounded">Role: <span class="text-white">${role}</span></span>
+                    <button onclick="signOut()" class="text-sm font-medium text-gray-400 hover:text-white transition">Sign Out</button>
+                </div>
+            `;
+        } else {
+            authContainer.innerHTML = `
+                <a href="signin.html" class="text-sm font-medium text-gray-300 hover:text-white px-4 py-2 border border-gray-700 rounded-md hover:bg-gray-800 transition">
+                    Sign In
+                </a>
+            `;
+        }
+        
+        function signOut() {
+            localStorage.removeItem('user_role');
+            window.location.reload();
+        }
+    </script>
+</body>
+</html>
